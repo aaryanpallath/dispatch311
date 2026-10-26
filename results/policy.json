@@ -1,0 +1,172 @@
+{
+  "Types": {
+    "Pothole in Street Complaint": {
+      "Mode": "Suggest",
+      "RadiusMeters": 60,
+      "WindowHours": 720,
+      "TrainPrecision": 0.6147,
+      "TrainRecall": 0.7053,
+      "TrainLinkable": 1079
+    },
+    "Street Light Out Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 0,
+      "WindowHours": 720,
+      "TrainPrecision": 0.9154,
+      "TrainRecall": 0.5412,
+      "TrainLinkable": 340
+    },
+    "Stray Animal Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 150,
+      "WindowHours": 6,
+      "TrainPrecision": 0.9032,
+      "TrainRecall": 0.5234,
+      "TrainLinkable": 107
+    },
+    "Alley Pothole Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 15,
+      "WindowHours": 720,
+      "TrainPrecision": 0.931,
+      "TrainRecall": 0.4154,
+      "TrainLinkable": 195
+    },
+    "Alley Light Out Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 15,
+      "WindowHours": 720,
+      "TrainPrecision": 1,
+      "TrainRecall": 0.8361,
+      "TrainLinkable": 61
+    },
+    "Building Violation": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 336,
+      "TrainPrecision": 0.5797,
+      "TrainRecall": 0.9194,
+      "TrainLinkable": 186
+    },
+    "Sign Repair Request - All Other Signs": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 720,
+      "TrainPrecision": 0.6518,
+      "TrainRecall": 0.9481,
+      "TrainLinkable": 77
+    },
+    "Dead Animal Pick-Up Request": {
+      "Mode": "Suggest",
+      "RadiusMeters": 150,
+      "WindowHours": 24,
+      "TrainPrecision": 0.7007,
+      "TrainRecall": 0.8884,
+      "TrainLinkable": 224
+    },
+    "Yard Waste Pick-Up Request": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 168,
+      "TrainPrecision": 0.7255,
+      "TrainRecall": 1,
+      "TrainLinkable": 37
+    },
+    "Weed Removal Request": {
+      "Mode": "Suggest",
+      "RadiusMeters": 15,
+      "WindowHours": 720,
+      "TrainPrecision": 0.8804,
+      "TrainRecall": 0.8265,
+      "TrainLinkable": 98
+    },
+    "Traffic Signal Out Complaint": {
+      "Mode": "Suggest",
+      "RadiusMeters": 30,
+      "WindowHours": 6,
+      "TrainPrecision": 0.8302,
+      "TrainRecall": 0.9072,
+      "TrainLinkable": 194
+    },
+    "Sewer Cleaning Inspection Request": {
+      "Mode": "Suggest",
+      "RadiusMeters": 30,
+      "WindowHours": 720,
+      "TrainPrecision": 0.7805,
+      "TrainRecall": 0.7191,
+      "TrainLinkable": 89
+    },
+    "Water On Street Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 0,
+      "WindowHours": 72,
+      "TrainPrecision": 0.9111,
+      "TrainRecall": 0.3106,
+      "TrainLinkable": 132
+    },
+    "Check for Leak": {
+      "Mode": "Auto",
+      "RadiusMeters": 15,
+      "WindowHours": 336,
+      "TrainPrecision": 0.9059,
+      "TrainRecall": 0.6581,
+      "TrainLinkable": 117
+    },
+    "Nuisance Animal Complaint": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 168,
+      "TrainPrecision": 0.7538,
+      "TrainRecall": 0.98,
+      "TrainLinkable": 50
+    },
+    "Sidewalk Inspection Request": {
+      "Mode": "Auto",
+      "RadiusMeters": 0,
+      "WindowHours": 720,
+      "TrainPrecision": 0.9318,
+      "TrainRecall": 1,
+      "TrainLinkable": 41
+    },
+    "Graffiti Removal Request": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 6,
+      "TrainPrecision": 0.5107,
+      "TrainRecall": 0.7044,
+      "TrainLinkable": 203
+    },
+    "Fly Dumping Complaint": {
+      "Mode": "Suggest",
+      "RadiusMeters": 0,
+      "WindowHours": 336,
+      "TrainPrecision": 0.7692,
+      "TrainRecall": 0.8247,
+      "TrainLinkable": 97
+    },
+    "Sewer Cave-In Inspection Request": {
+      "Mode": "Auto",
+      "RadiusMeters": 0,
+      "WindowHours": 336,
+      "TrainPrecision": 0.9032,
+      "TrainRecall": 0.6087,
+      "TrainLinkable": 46
+    },
+    "E-Scooter Parking Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 0,
+      "WindowHours": 24,
+      "TrainPrecision": 0.9756,
+      "TrainRecall": 0.9886,
+      "TrainLinkable": 526
+    },
+    "Open Fire Hydrant Complaint": {
+      "Mode": "Auto",
+      "RadiusMeters": 60,
+      "WindowHours": 6,
+      "TrainPrecision": 0.9273,
+      "TrainRecall": 0.6892,
+      "TrainLinkable": 74
+    }
+  }
+}

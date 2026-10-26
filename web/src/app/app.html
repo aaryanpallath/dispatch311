@@ -1,0 +1,99 @@
+<header>
+  <h1>Dispatch311</h1>
+  <p class="sub">311 intake with duplicate detection. Auto types merge on their own; suggested duplicates wait for a dispatcher.</p>
+</header>
+
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+<main>
+  <section class="panel">
+    <h2>New request</h2>
+    <form (ngSubmit)="submit()">
+      <label>Type
+        <select name="type" [(ngModel)]="form.type" required>
+          @for (p of policy(); track p.type) {
+            <option [value]="p.type">{{ p.type }} ({{ p.mode }})</option>
+          }
+        </select>
+      </label>
+      <div class="row">
+        <label>Latitude <input name="lat" type="number" step="any" [(ngModel)]="form.lat"></label>
+        <label>Longitude <input name="lon" type="number" step="any" [(ngModel)]="form.lon"></label>
+      </div>
+      <label>Street address <input name="address" [(ngModel)]="form.address" placeholder="e.g. 100 W MADISON ST"></label>
+      <button type="submit">Submit</button>
+    </form>
+
+    @if (lastResult(); as r) {
+      <div class="result" [class]="r.decision" data-testid="result">
+        @switch (r.decision) {
+          @case ('merged') {
+            <strong>{{ r.id }} merged into {{ r.parentId }}</strong>
+            <span>{{ r.distanceMeters | number: '1.0-0' }} m away, {{ r.ageHours | number: '1.0-1' }} h after it. No new crew dispatch.</span>
+          }
+          @case ('suggested') {
+            <strong>{{ r.id }} may duplicate {{ r.parentId }}</strong>
+            <span>{{ r.distanceMeters | number: '1.0-0' }} m away, {{ r.ageHours | number: '1.0-1' }} h after it.</span>
+            <div class="actions">
+              <button (click)="confirm(r.id)">Confirm duplicate</button>
+              <button class="secondary" (click)="reject(r.id)">Not a duplicate</button>
+            </div>
+          }
+          @default { <strong>{{ r.id }} created as a new job</strong> }
+        }
+      </div>
+    }
+  </section>
+
+  <section class="panel wide">
+    <div class="queue-head">
+      <h2>Open jobs ({{ queue().length }})</h2>
+      <select aria-label="Filter by type" [ngModel]="filter()" (ngModelChange)="setFilter($event)">
+        <option value="">All types</option>
+        @for (p of policy(); track p.type) { <option [value]="p.type">{{ p.type }}</option> }
+      </select>
+    </div>
+    @if (pendingSuggestions() > 0) {
+      <p class="note">{{ pendingSuggestions() }} job(s) have a suggested duplicate to review.</p>
+    }
+    <table>
+      <thead><tr><th>ID</th><th>Type</th><th>Address</th><th>Created</th><th>Dupes</th><th></th></tr></thead>
+      <tbody>
+        @for (q of queue(); track q.request.id) {
+          <tr [class.pending]="q.request.suggestedParentId">
+            <td><button class="link" (click)="open(q.request.id)">{{ q.request.id }}</button></td>
+            <td>{{ q.request.type }}</td>
+            <td>{{ q.request.address ?? '—' }}</td>
+            <td>{{ q.request.created | date: 'MMM d, HH:mm' }}</td>
+            <td data-testid="dupes">{{ q.duplicates }}</td>
+            <td>
+              @if (q.request.suggestedParentId) {
+                <button (click)="confirm(q.request.id)">Merge into {{ q.request.suggestedParentId }}</button>
+                <button class="secondary" (click)="reject(q.request.id)">Keep</button>
+              } @else {
+                <button class="secondary" (click)="close(q.request.id)">Close</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">No open jobs.</td></tr>
+        }
+      </tbody>
+    </table>
+
+    @if (selected(); as s) {
+      <div class="detail">
+        <h3>{{ s.request.id }} · {{ s.request.type }} · {{ s.request.status }}</h3>
+        @if (s.duplicates.length) {
+          <ul>
+            @for (d of s.duplicates; track d.id) {
+              <li>{{ d.id }} ({{ d.mergeMode }}) {{ d.created | date: 'MMM d, HH:mm' }}
+                @if (d.status === 'open') { <button class="secondary" (click)="unlink(d.id)">Unlink</button> }
+              </li>
+            }
+          </ul>
+        } @else { <p>No duplicates merged into this job.</p> }
+      </div>
+    }
+  </section>
+</main>

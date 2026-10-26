@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dispatch311.Api/Dispatch311.Api.csproj" />
+    <Project Path="src/Dispatch311.Core/Dispatch311.Core.csproj" />
+    <Project Path="src/Dispatch311.Replay/Dispatch311.Replay.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dispatch311.Tests/Dispatch311.Tests.csproj" />
+  </Folder>
+</Solution>
