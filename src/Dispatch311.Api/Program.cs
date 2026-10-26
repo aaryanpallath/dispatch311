@@ -29,22 +29,29 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     foreach (var ip in trustedProxies) o.KnownProxies.Add(ip);
 });
 
-// public intake: 30 submissions per minute per client address, plus a service-wide cap on all requests so that
-// many addresses together (or one unidentifiable bucket) cannot exhaust the service
+// Rate limits. Dispatcher traffic (valid key) is never limited, so anonymous load cannot lock dispatchers out.
+// Anonymous traffic is limited per client address (Dispatch:PerClientPerMinute) and, as a backstop, in total
+// (Dispatch:AnonymousPerMinute): one client can use at most its own small share of the anonymous budget.
+// Submitting a request has a tighter per-address limit on top (Dispatch:IntakePerMinute).
+string ClientKey(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ => RateLimitPartition.GetFixedWindowLimiter(
-        "all", _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("Dispatch:TotalPerMinute", 3000), Window = TimeSpan.FromMinutes(1),
-        }));
+    int perMinute(string key, int fallback) => builder.Configuration.GetValue(key, fallback);
+    FixedWindowRateLimiterOptions window(int n) => new() { PermitLimit = n, Window = TimeSpan.FromMinutes(1) };
+    o.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+            DispatcherKeyFilter.IsDispatcher(ctx, builder.Configuration)
+                ? RateLimitPartition.GetNoLimiter("dispatcher")
+                : RateLimitPartition.GetFixedWindowLimiter("client:" + ClientKey(ctx),
+                                                           _ => window(perMinute("Dispatch:PerClientPerMinute", 120)))),
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+            DispatcherKeyFilter.IsDispatcher(ctx, builder.Configuration)
+                ? RateLimitPartition.GetNoLimiter("dispatcher")
+                : RateLimitPartition.GetFixedWindowLimiter("anonymous",
+                                                           _ => window(perMinute("Dispatch:AnonymousPerMinute", 3000)))));
     o.AddPolicy("intake", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("Dispatch:IntakePerMinute", 30), Window = TimeSpan.FromMinutes(1),
-        }));
+        ClientKey(ctx), _ => window(perMinute("Dispatch:IntakePerMinute", 30))));
 });
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins(builder.Configuration["Dispatch:WebOrigin"] ?? "http://localhost:4200")

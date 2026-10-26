@@ -194,13 +194,31 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Service_wide_cap_applies_to_every_endpoint()
+    public async Task Anonymous_load_is_capped_but_never_blocks_dispatchers()
     {
-        using var capped = _factory.WithWebHostBuilder(b => b.UseSetting("Dispatch:TotalPerMinute", "2"));
-        using var client = capped.CreateClient();
+        using var capped = _factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Dispatch:PerClientPerMinute", "2");
+            b.UseSetting("Dispatch:AnonymousPerMinute", "1000");
+        });
+        using var anon = capped.CreateClient();
         var codes = new List<HttpStatusCode>();
-        for (int i = 0; i < 4; i++) codes.Add((await client.GetAsync("/api/policy")).StatusCode);
+        for (int i = 0; i < 4; i++) codes.Add((await anon.GetAsync("/api/policy")).StatusCode);
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests], codes);
+
+        using var dispatcher = capped.CreateClient();          // same client address, but with the key
+        dispatcher.DefaultRequestHeaders.Add("X-Dispatcher-Key", Key);
+        for (int i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.OK, (await dispatcher.GetAsync("/api/queue")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Total_anonymous_budget_backs_up_the_per_client_limit()
+    {
+        using var capped = _factory.WithWebHostBuilder(b => b.UseSetting("Dispatch:AnonymousPerMinute", "3"));
+        using var anon = capped.CreateClient();
+        var codes = new List<HttpStatusCode>();
+        for (int i = 0; i < 4; i++) codes.Add((await anon.GetAsync("/api/policy")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, codes[3]);
     }
 
     [Fact]

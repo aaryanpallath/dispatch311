@@ -86,7 +86,7 @@ Per-type results are in `by_type` in [`results/replay_results.json`](results/rep
 You need the .NET 10 SDK and Node 20.19+ (or 22.12+, 24).
 
 ```bash
-dotnet test                                   # 25 tests
+dotnet test                                   # 26 tests
 scripts/fetch_month.sh 2026-08 && scripts/fetch_month.sh 2026-09        # ~45 MB each, into data/
 dotnet run -c Release --project src/Dispatch311.Replay -- data/sr_2026-08.csv data/sr_2026-09.csv results
 
@@ -125,14 +125,17 @@ cd web && npm ci && npx ng serve                                       # http://
   running several instances would need a database-level lock.
 - Dispatcher access uses one shared key sent in the `X-Dispatcher-Key` header, compared in constant time. The
   endpoints fail closed if no key is set. A real deployment would use the city's identity provider (OIDC) with
-  per-user accounts and an audit log. Public intake is rate-limited to 30 submissions per minute per client
-  address, with a service-wide cap of 3,000 requests per minute as a backstop. Behind a reverse proxy, set
+  per-user accounts and an audit log. Rate limits:
+  - each anonymous client address gets 120 requests a minute, and 30 submissions;
+  - all anonymous traffic together is capped at 3,000 a minute;
+  - requests with the dispatcher key are never limited, so a flood of public traffic cannot lock dispatchers
+    out. Behind a reverse proxy, set
   `Dispatch:TrustedProxies` so the real client address is read from `X-Forwarded-For`. The header is ignored
   from anyone else.
 
 ## Testing
 
-`dotnet test` runs 25 xUnit tests. `cd web && npx ng test --watch=false` runs 3 Vitest tests. CI runs both on
+`dotnet test` runs 26 xUnit tests. `cd web && npx ng test --watch=false` runs 3 Vitest tests. CI runs both on
 every push.
 
 - **Core:**
@@ -154,7 +157,7 @@ every push.
   - address-only matching;
   - validation errors and 404s;
   - dispatcher endpoints refusing calls without the right key, and failing closed with no key configured;
-  - intake rate limiting and the service-wide cap;
+  - intake rate limiting, the per-client and total anonymous caps, and dispatchers staying unaffected;
   - 20 concurrent reports producing exactly one job.
 - **Web:** queue and policy rendering, the suggest-confirm flow against a mocked API, and showing validation
   errors.

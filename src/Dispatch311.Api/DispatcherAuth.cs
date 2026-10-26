@@ -14,12 +14,20 @@ public sealed class DispatcherKeyFilter(IConfiguration config) : IEndpointFilter
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
     {
-        var expected = config["Dispatch:DispatcherKey"];
-        if (string.IsNullOrEmpty(expected) || expected.Length < 16)
+        if (!Configured(config))
             return Results.Problem("dispatcher access is not configured", statusCode: StatusCodes.Status503ServiceUnavailable);
-        var given = ctx.HttpContext.Request.Headers[Header].ToString();
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(expected)))
-            return Results.Unauthorized();
+        if (!IsDispatcher(ctx.HttpContext, config)) return Results.Unauthorized();
         return await next(ctx);
+    }
+
+    static bool Configured(IConfiguration config) => config["Dispatch:DispatcherKey"] is { Length: >= 16 };
+
+    /// <summary>True when the request carries the configured dispatcher key (constant-time comparison).</summary>
+    public static bool IsDispatcher(HttpContext http, IConfiguration config)
+    {
+        if (!Configured(config)) return false;
+        var given = http.Request.Headers[Header].ToString();
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given),
+                                                       Encoding.UTF8.GetBytes(config["Dispatch:DispatcherKey"]!));
     }
 }
