@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -19,15 +19,19 @@ export interface RequestDetail { request: RequestView; duplicates: RequestView[]
 @Injectable({ providedIn: 'root' })
 export class DispatchApi {
   private readonly http = inject(HttpClient);
+  /** Dispatcher key for queue and dispatcher actions; kept for this browser tab only. */
+  key = '';
+
+  private get auth() { return { headers: new HttpHeaders({ 'X-Dispatcher-Key': this.key }) }; }
 
   policy(): Observable<PolicyType[]> { return this.http.get<PolicyType[]>('/api/policy'); }
   queue(type?: string): Observable<QueueItem[]> {
-    return this.http.get<QueueItem[]>('/api/queue', { params: type ? { type } : {} });
+    return this.http.get<QueueItem[]>('/api/queue', { ...this.auth, params: type ? { type } : {} });
   }
-  detail(id: string): Observable<RequestDetail> { return this.http.get<RequestDetail>(`/api/requests/${id}`); }
+  detail(id: string): Observable<RequestDetail> { return this.http.get<RequestDetail>(`/api/requests/${id}`, this.auth); }
   submit(req: NewRequest): Observable<IntakeResult> { return this.http.post<IntakeResult>('/api/requests', req); }
-  confirm(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/confirm`, null); }
-  reject(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/reject`, null); }
-  unlink(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/unlink`, null); }
-  close(id: string) { return this.http.post<{ closed: number }>(`/api/requests/${id}/close`, null); }
+  confirm(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/confirm`, null, this.auth); }
+  reject(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/reject`, null, this.auth); }
+  unlink(id: string) { return this.http.post<RequestView>(`/api/requests/${id}/unlink`, null, this.auth); }
+  close(id: string) { return this.http.post<{ closed: number }>(`/api/requests/${id}/close`, null, this.auth); }
 }

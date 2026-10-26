@@ -48,6 +48,8 @@
   <section class="panel wide">
     <div class="queue-head">
       <h2>Open jobs ({{ queue().length }})</h2>
+      <input type="password" aria-label="Dispatcher key" placeholder="Dispatcher key"
+             [ngModel]="dispatcherKey" (change)="setKey($any($event.target).value)">
       <select aria-label="Filter by type" [ngModel]="filter()" (ngModelChange)="setFilter($event)">
         <option value="">All types</option>
         @for (p of policy(); track p.type) { <option [value]="p.type">{{ p.type }}</option> }

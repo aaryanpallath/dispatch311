@@ -24,7 +24,11 @@ export class App implements OnInit {
   readonly modeOf = computed(() => new Map(this.policy().map(p => [p.type, p.mode])));
   readonly pendingSuggestions = computed(() => this.queue().filter(q => q.request.suggestedParentId).length);
 
+  dispatcherKey = '';
+
   ngOnInit(): void {
+    try { this.dispatcherKey = sessionStorage.getItem('dispatcherKey') ?? ''; } catch { /* storage unavailable */ }
+    this.api.key = this.dispatcherKey;
     this.api.policy().subscribe({
       next: p => { this.policy.set(p); if (!this.form.type && p.length) this.form.type = p[0].type; },
       error: () => this.error.set('Could not load the duplicate policy. Is the API running?'),
@@ -35,8 +39,17 @@ export class App implements OnInit {
   refresh(): void {
     this.api.queue(this.filter() || undefined).subscribe({
       next: q => this.queue.set(q),
-      error: () => this.error.set('Could not load the queue.'),
+      error: e => this.error.set((e as { status?: number }).status === 401
+        ? 'Enter the dispatcher key to see the queue.' : 'Could not load the queue.'),
     });
+  }
+
+  setKey(key: string): void {
+    this.dispatcherKey = key;
+    this.api.key = key;
+    try { sessionStorage.setItem('dispatcherKey', key); } catch { /* storage unavailable */ }
+    this.error.set(null);
+    this.refresh();
   }
 
   setFilter(type: string): void {

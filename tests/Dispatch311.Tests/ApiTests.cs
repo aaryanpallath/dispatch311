@@ -40,6 +40,8 @@ public sealed class ApiTests : IDisposable
         {
             b.UseSetting("Dispatch:PolicyPath", _policyPath);
             b.UseSetting("ConnectionStrings:Dispatch", _db);
+            b.UseSetting("Dispatch:DispatcherKey", Key);
+            b.UseSetting("Dispatch:IntakePerMinute", "1000");
             b.ConfigureServices(s =>
             {
                 s.RemoveAll<TimeProvider>();
@@ -47,7 +49,10 @@ public sealed class ApiTests : IDisposable
             });
         });
         _http = _factory.CreateClient();
+        _http.DefaultRequestHeaders.Add("X-Dispatcher-Key", Key);
     }
+
+    const string Key = "test-dispatcher-key-0123456789";
 
     public void Dispose()
     {
@@ -149,6 +154,43 @@ public sealed class ApiTests : IDisposable
     {
         var resp = await _http.PostAsync("/api/requests", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Dispatcher_endpoints_require_the_key_but_intake_is_public()
+    {
+        using var anon = _factory.CreateClient();
+        var created = await anon.PostAsJsonAsync("/api/requests", new { type = "Street Light Out Complaint", lat = Lat, lon = Lon });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/queue")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/requests/{id}")).StatusCode);
+        foreach (var action in new[] { "confirm", "reject", "unlink", "close" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync($"/api/requests/{id}/{action}", null)).StatusCode);
+        anon.DefaultRequestHeaders.Add("X-Dispatcher-Key", "wrong-key-wrong-key-wrong");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync($"/api/requests/{id}/close", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _http.PostAsync($"/api/requests/{id}/close", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Dispatcher_endpoints_fail_closed_without_a_configured_key()
+    {
+        using var noKey = _factory.WithWebHostBuilder(b => b.UseSetting("Dispatch:DispatcherKey", ""));
+        using var client = noKey.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dispatcher-Key", "");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/api/queue")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Intake_is_rate_limited()
+    {
+        using var limited = _factory.WithWebHostBuilder(b => b.UseSetting("Dispatch:IntakePerMinute", "3"));
+        using var client = limited.CreateClient();
+        var codes = new List<HttpStatusCode>();
+        for (int i = 0; i < 5; i++)
+            codes.Add((await client.PostAsJsonAsync("/api/requests", new { type = "Graffiti Removal Request", lat = Lat, lon = Lon })).StatusCode);
+        Assert.Equal(3, codes.Count(c => c == HttpStatusCode.Created));
+        Assert.Equal(2, codes.Count(c => c == HttpStatusCode.TooManyRequests));
     }
 
     [Fact]

@@ -73,6 +73,8 @@ Per-type results are in `by_type` in [`results/replay_results.json`](results/rep
   - `POST /api/requests` runs the policy;
   - `GET /api/queue` lists open jobs with their duplicate counts;
   - `confirm`, `reject` and `unlink` let a dispatcher override the system;
+  - submitting a request is public and rate-limited; the queue, request details and every dispatcher action need
+    the dispatcher key;
   - `close` closes a job and every duplicate merged into it, so each reporter's ticket is resolved.
 - **`Dispatch311.Replay`** (console app): tunes on one month, tests on the next, and writes `policy.json` and
   `replay_results.json`.
@@ -84,12 +86,13 @@ Per-type results are in `by_type` in [`results/replay_results.json`](results/rep
 You need the .NET 10 SDK and Node 20.19+ (or 22.12+, 24).
 
 ```bash
-dotnet test                                   # 21 tests
+dotnet test                                   # 24 tests
 scripts/fetch_month.sh 2026-08 && scripts/fetch_month.sh 2026-09        # ~45 MB each, into data/
 dotnet run -c Release --project src/Dispatch311.Replay -- data/sr_2026-08.csv data/sr_2026-09.csv results
 
+export Dispatch__DispatcherKey="$(openssl rand -hex 16)"                 # dispatcher endpoints refuse calls without it
 dotnet run --project src/Dispatch311.Api --urls http://localhost:5080  # loads results/policy.json
-cd web && npm ci && npx ng serve                                       # http://localhost:4200, /api proxied to :5080
+cd web && npm ci && npx ng serve                                       # http://localhost:4200, /api proxied to :5080; enter the key in the queue panel
 ```
 
 ## Design decisions
@@ -120,11 +123,14 @@ cd web && npm ci && npx ng serve                                       # http://
 - The time window grid stops at 30 days, and several types chose that maximum. Longer windows were not tested.
 - Two months of one city, and one train/test split. A single instance serializes intake with an in-process lock;
   running several instances would need a database-level lock.
-- No authentication on the API. It's a demo, not a deployed service.
+- Dispatcher access uses one shared key sent in the `X-Dispatcher-Key` header, compared in constant time. The
+  endpoints fail closed if no key is set. A real deployment would use the city's identity provider (OIDC) with
+  per-user accounts and an audit log. Public intake is rate-limited to 30 submissions per minute per client
+  address.
 
 ## Testing
 
-`dotnet test` runs 21 xUnit tests. `cd web && npx ng test --watch=false` runs 3 Vitest tests. CI runs both on
+`dotnet test` runs 24 xUnit tests. `cd web && npx ng test --watch=false` runs 3 Vitest tests. CI runs both on
 every push.
 
 - **Core:**
@@ -145,6 +151,8 @@ every push.
   - confirming against a closed job is refused;
   - address-only matching;
   - validation errors and 404s;
+  - dispatcher endpoints refusing calls without the right key, and failing closed with no key configured;
+  - intake rate limiting;
   - 20 concurrent reports producing exactly one job.
 - **Web:** queue and policy rendering, the suggest-confirm flow against a mocked API, and showing validation
   errors.
