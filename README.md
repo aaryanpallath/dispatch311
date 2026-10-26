@@ -129,9 +129,9 @@ cd web && npm ci && npx ng serve                                       # http://
   - each anonymous client address gets 120 requests a minute, and 30 submissions;
   - all anonymous traffic together is capped at 3,000 a minute;
   - requests with the dispatcher key are never limited, so a flood of public traffic cannot lock dispatchers
-    out. Behind a reverse proxy, set
-  `Dispatch:TrustedProxies` so the real client address is read from `X-Forwarded-For`. The header is ignored
-  from anyone else.
+    out.
+- Behind a reverse proxy, set `Dispatch:TrustedProxies` so the real client address is read from
+  `X-Forwarded-For`. The header is ignored from anyone else.
 
 ## Testing
 
