@@ -194,6 +194,16 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Service_wide_cap_applies_to_every_endpoint()
+    {
+        using var capped = _factory.WithWebHostBuilder(b => b.UseSetting("Dispatch:TotalPerMinute", "2"));
+        using var client = capped.CreateClient();
+        var codes = new List<HttpStatusCode>();
+        for (int i = 0; i < 4; i++) codes.Add((await client.GetAsync("/api/policy")).StatusCode);
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests], codes);
+    }
+
+    [Fact]
     public async Task Unknown_ids_return_404()
     {
         Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync("/api/requests/SR-9999999")).StatusCode);

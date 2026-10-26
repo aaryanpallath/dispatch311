@@ -1,6 +1,8 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Dispatch311.Api;
 using Dispatch311.Core;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,10 +16,29 @@ builder.Services.AddSingleton(sp =>
     return DuplicatePolicy.FromJson(File.ReadAllText(path));
 });
 builder.Services.AddSingleton<IntakeService>();
-// public intake: 30 submissions per minute per client address
+// Behind a reverse proxy, the client address comes from X-Forwarded-For, but only from proxies listed in
+// Dispatch:TrustedProxies; otherwise the header is ignored and the connection address is used.
+var trustedProxies = (builder.Configuration["Dispatch:TrustedProxies"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(IPAddress.Parse).ToList();
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    foreach (var ip in trustedProxies) o.KnownProxies.Add(ip);
+});
+
+// public intake: 30 submissions per minute per client address, plus a service-wide cap on all requests so that
+// many addresses together (or one unidentifiable bucket) cannot exhaust the service
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ => RateLimitPartition.GetFixedWindowLimiter(
+        "all", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Dispatch:TotalPerMinute", 3000), Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy("intake", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -32,6 +53,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<DispatchDb>().Database.EnsureCreated();
+if (trustedProxies.Count > 0) app.UseForwardedHeaders();
 app.UseCors();
 app.UseRateLimiter();
 
